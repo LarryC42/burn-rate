@@ -20,3 +20,5 @@ desktop.ini
 
 # Generated export manifest
 /export-manifest.json
+# Local icon/MSIX working folder
+/windows/
