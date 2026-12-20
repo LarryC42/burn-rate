@@ -115,21 +115,20 @@ impl BurnRateApp {
     }
 }
 
-/// Load burn-rate.ico and convert it to egui::IconData for the window icon.
+/// Load the app icon and convert it to egui::IconData for the window icon.
+/// The bytes are embedded at compile time so the icon works no matter where
+/// the executable is launched from (the working directory is not the repo).
 fn load_icon() -> Arc<egui::IconData> {
-    let bytes = std::fs::read("burn-rate.ico").ok();
-    let icon = bytes.and_then(|b| {
-        image::load_from_memory(&b)
-            .ok()
-            .map(|img| {
-                let rgba = img.into_rgba8();
-                egui::IconData {
-                    width: rgba.width(),
-                    height: rgba.height(),
-                    rgba: rgba.into_raw(),
-                }
-            })
-    });
+    let icon = image::load_from_memory(include_bytes!("../burn-rate.ico"))
+        .ok()
+        .map(|img| {
+            let rgba = img.into_rgba8();
+            egui::IconData {
+                width: rgba.width(),
+                height: rgba.height(),
+                rgba: rgba.into_raw(),
+            }
+        });
     Arc::new(icon.unwrap_or_else(egui::IconData::default))
 }
 

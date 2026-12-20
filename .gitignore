@@ -17,3 +17,6 @@ desktop.ini
 .DS_Store
 .idea/
 .vscode/
+
+# Generated export manifest
+/export-manifest.json
