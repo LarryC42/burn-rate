@@ -1,0 +1,9 @@
+[package]
+name = "burn-rate"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+eframe = { version = "0.38", features = ["glow"] }
+egui = "0.38"
+chrono = "0.4"
