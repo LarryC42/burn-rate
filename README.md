@@ -11,6 +11,7 @@ Type a percentage and the app tells you whether you are **ahead** or **behind** 
 - **Ahead / behind verdict** — a boxed callout tells you if your usage is ahead of or behind the schedule, with the exact difference.
 - **Countdown clock** — a floating ring shows how long until the schedule catches up with your usage, in hours, minutes, and seconds.
 - **3D plasma scene** — the whole thing is drawn with a custom GLSL shader: a plasma-filled tube, glowing rings, lightning, cinders, and a countdown ring, all animated continuously.
+- **Named targets** — pass a name (`burn-rate gog`) to track a separate target with its own weekly reset time; each target's settings are saved side by side.
 
 ## Screenshots
 
@@ -43,6 +44,17 @@ Or run the built executable:
 ```cmd
 burn-rate.exe
 ```
+
+### Targets
+
+Pass a name to track a separate target with its own weekly reset time:
+
+```cmd
+burn-rate gog
+burn-rate gpt
+```
+
+Each named target gets its own reset time (day, hour, minute, second, and UTC/local zone), saved side by side in `%LOCALAPPDATA%\BurnRate\settings.ini`. The window title and the on-screen heading show the target name. Running with no name uses the `default` target.
 
 ## Configuration
 
