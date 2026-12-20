@@ -19,6 +19,8 @@ uniform vec3 uAccent;   // plasma colour
 uniform vec3 uHMS;      // countdown hours, minutes, seconds
 uniform float uSecFrac; // fraction of the current second remaining
 uniform float uFocus;   // 1 when the input pill has keyboard focus
+uniform vec4 uPanel;    // settings panel: centre xy, half size (uv units)
+uniform float uPanelVis;
 
 const float TAU = 6.2831853;
 
@@ -518,6 +520,22 @@ void main() {
 
     col += haze(uv) * (.45 + .55 * trans);
     col += embers(uv);
+
+    // settings panel: a slab of smoked glass over a dimmed scene
+    if (uPanelVis > .001) {
+        const float rad = .05;
+        vec2 q = abs(uv - uPanel.xy) - uPanel.zw + rad;
+        float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - rad;
+        float inside = smoothstep(.002, -.002, d);
+        float up = (uv.y - uPanel.y) / uPanel.w; // -1 bottom .. 1 top
+        col *= 1. - uPanelVis * (1. - inside) * (.45 + .4 * exp(-max(d, 0.) * 22.));
+        vec3 slab = col * .05 + vec3(.007, .010, .015) + uAccent * .012;
+        slab += vec3(.55, .70, .90) * .030 * smoothstep(.2, 1., up);              // sheen toward the top
+        slab += vec3(.9, .95, 1.) * .05 * smoothstep(.012, .0, abs(up - .86 + (uv.x - uPanel.x) * .25) * uPanel.w);
+        float rim = smoothstep(.007, .0, abs(d + .004));
+        slab += mix(vec3(.75, .88, 1.), uAccent, .45) * rim * (.18 + .55 * smoothstep(-.6, 1., up));
+        col = mix(col, slab, inside * uPanelVis);
+    }
 
     // tone map, vignette, gamma, dither
     col *= 1. - .55 * dot(uv, uv);

@@ -4,12 +4,6 @@ A desktop app that shows how much of the week you have left, and lets you compar
 
 Type a percentage and the app tells you whether you are **ahead** or **behind** the schedule, and how long until the schedule catches up with your usage.
 
-![Burn Rate Tracker — idle state](docs/screenshot-idle.png)
-
-![Burn Rate Tracker — ahead of schedule (85%)](docs/screenshot-ahead.png)
-
-![Burn Rate Tracker — behind schedule (30%)](docs/screenshot-behind.png)
-
 ## What it does
 
 - **Weekly burn rate** — tracks the percentage of the current week that has elapsed (the week runs from Wednesday 15:30 UTC to the following Wednesday 15:30 UTC).
@@ -20,9 +14,9 @@ Type a percentage and the app tells you whether you are **ahead** or **behind** 
 
 ## Screenshots
 
-| Idle | Ahead of schedule | Behind schedule |
-|---|---|---|
-| ![Idle](docs/screenshot-idle.png) | ![Ahead](docs/screenshot-ahead.png) | ![Behind](docs/screenshot-behind.png) |
+| Idle | Ahead of schedule | Behind schedule | Weekly reset settings |
+|---|---|---|---|
+| ![Idle](docs/screenshot-idle.png) | ![Ahead](docs/screenshot-ahead.png) | ![Behind](docs/screenshot-behind.png) | ![Settings](docs/screenshot-settings.png) |
 
 ## Building
 
@@ -55,6 +49,7 @@ burn-rate.exe
 Two environment variables are available:
 
 - `BURN_RATE_INPUT` — pre-fills the usage input field on launch (handy for testing and screenshots).
+- `BURN_RATE_SETTINGS` — when set, opens the weekly reset settings panel on launch.
 - `BURN_RATE_FPS` — when set, prints frame time to stderr each second (for performance tuning).
 
 ## Tech stack

@@ -30,6 +30,8 @@ pub struct Uniforms {
     pub hms: [f32; 3],
     pub sec_frac: f32,
     pub focus: f32,
+    /// Settings panel: centre x, y and half size (in screen heights, y up), then visibility.
+    pub panel: [f32; 5],
 }
 
 pub struct SceneRenderer {
@@ -94,6 +96,8 @@ impl SceneRenderer {
             f3("uHMS", u.hms);
             f1("uSecFrac", u.sec_frac);
             f1("uFocus", u.focus);
+            gl.uniform_4_f32(loc("uPanel").as_ref(), u.panel[0], u.panel[1], u.panel[2], u.panel[3]);
+            f1("uPanelVis", u.panel[4]);
             gl.disable(glow::BLEND);
             gl.bind_vertex_array(Some(self.vao));
             gl.draw_arrays(glow::TRIANGLES, 0, 3);

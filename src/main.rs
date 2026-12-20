@@ -1,10 +1,11 @@
 use std::f32::consts::TAU;
 use std::sync::Arc;
 
-use chrono::{DateTime, Datelike, NaiveTime, Utc, Weekday};
+use chrono::Utc;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke};
 
 mod gfx;
+mod settings;
 
 // ---- Scene geometry shared with the shader (world units, y up) ----
 /// Height on the tube of 0 % and 100 %.
@@ -37,11 +38,20 @@ fn shader_defines() -> String {
 }
 
 fn main() -> eframe::Result<()> {
+    // `burn-rate gemini` tracks the "gemini" target; with no name, the default one.
+    let target = settings::target_name(std::env::args().nth(1).as_deref());
+    let title = if target == settings::DEFAULT_TARGET {
+        "Burn Rate Tracker".to_owned()
+    } else {
+        format!("Burn Rate Tracker \u{2013} {target}")
+    };
+    let icon = load_icon();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1000.0, 760.0])
             .with_min_inner_size([640.0, 520.0])
-            .with_title("Burn Rate Tracker"),
+            .with_title(&title)
+            .with_icon(icon),
         renderer: eframe::Renderer::Glow,
         ..Default::default()
     };
@@ -49,7 +59,7 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "Burn Rate Tracker",
         options,
-        Box::new(|cc| Ok(Box::new(BurnRateApp::new(cc)))),
+        Box::new(move |cc| Ok(Box::new(BurnRateApp::new(cc, target)))),
     )
 }
 
@@ -63,10 +73,15 @@ struct BurnRateApp {
     ahead_mix: f32,
     clock_vis: f32,
     focus: f32,
+    /// Which named target this window tracks (`burn-rate gemini`).
+    target: String,
+    reset: settings::ResetTime,
+    panel: settings::SettingsPanel,
+    panel_glass: [f32; 5],
 }
 
 impl BurnRateApp {
-    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, target: String) -> Self {
         cc.egui_ctx.set_visuals(egui::Visuals::dark());
         install_font(&cc.egui_ctx);
 
@@ -81,7 +96,12 @@ impl BurnRateApp {
             None => (None, Some("No OpenGL context available.".to_owned())),
         };
 
+        let reset = settings::ResetTime::load(&target);
         Self {
+            panel: settings::SettingsPanel::new(&reset, &target),
+            target,
+            reset,
+            panel_glass: [0.0; 5],
             // BURN_RATE_INPUT pre-fills the field (handy for screenshots and testing).
             user_input: std::env::var("BURN_RATE_INPUT").unwrap_or_default(),
             renderer,
@@ -93,6 +113,24 @@ impl BurnRateApp {
             focus: 0.0,
         }
     }
+}
+
+/// Load burn-rate.ico and convert it to egui::IconData for the window icon.
+fn load_icon() -> Arc<egui::IconData> {
+    let bytes = std::fs::read("burn-rate.ico").ok();
+    let icon = bytes.and_then(|b| {
+        image::load_from_memory(&b)
+            .ok()
+            .map(|img| {
+                let rgba = img.into_rgba8();
+                egui::IconData {
+                    width: rgba.width(),
+                    height: rgba.height(),
+                    rgba: rgba.into_raw(),
+                }
+            })
+    });
+    Arc::new(icon.unwrap_or_else(egui::IconData::default))
 }
 
 /// Use Bahnschrift (ships with Windows) for a cleaner, more technical look.
@@ -250,7 +288,7 @@ impl eframe::App for BurnRateApp {
         let (time, dt) = ctx.input(|i| (i.time, i.stable_dt.min(0.1)));
 
         let now = Utc::now();
-        let current = calculate_burn_rate(now);
+        let current = self.reset.burn_rate(now);
         let parsed = parse_percentage(&self.user_input);
         let invalid = parsed.is_none() && !self.user_input.trim().is_empty();
         let ahead = parsed.is_some_and(|tv| tv > current);
@@ -299,6 +337,7 @@ impl eframe::App for BurnRateApp {
                     hms,
                     sec_frac: remaining.fract() as f32,
                     focus: self.focus,
+                    panel: self.panel_glass,
                 };
                 painter.add(egui::PaintCallback {
                     rect,
@@ -316,6 +355,10 @@ impl eframe::App for BurnRateApp {
                     Color32::from_rgb(255, 120, 120),
                 );
             }
+
+            // Scene labels step back while the settings panel is up.
+            let mut painter = painter;
+            painter.set_opacity(1.0 - 0.93 * self.panel_glass[4]);
 
             let y_of = |f: f32| lerp(Y0, Y1, f);
             let y_cur = y_of(cur01);
@@ -407,7 +450,12 @@ impl eframe::App for BurnRateApp {
 
             // ---- heads-up readout, top left ----
             let origin = rect.left_top() + egui::vec2(28.0, 24.0);
-            painter.text(origin, Align2::LEFT_TOP, spaced("BURN RATE"), FontId::proportional(13.0), DIM);
+            let heading = if self.target == settings::DEFAULT_TARGET {
+                spaced("BURN RATE")
+            } else {
+                spaced(&format!("BURN RATE  \u{00B7}  {}", self.target.to_uppercase()))
+            };
+            painter.text(origin, Align2::LEFT_TOP, heading, FontId::proportional(13.0), DIM);
             let big = glow_text(
                 &painter,
                 origin + egui::vec2(-2.0, 20.0),
@@ -418,7 +466,7 @@ impl eframe::App for BurnRateApp {
                 accent,
                 1.0,
             );
-            let to_reset = get_week_end(now).signed_duration_since(now).num_seconds().max(0);
+            let to_reset = self.reset.seconds_to_reset(now);
             let sub_pos = egui::pos2(origin.x, big.bottom() + 4.0);
             painter.text(
                 sub_pos,
@@ -469,59 +517,27 @@ impl eframe::App for BurnRateApp {
             let resp = ui.put(pill, edit);
             text.retain(|ch| ch.is_ascii_digit() || ch == '.' || ch == '%');
             self.user_input = text;
-            // It is the only control, so typing anywhere should land in it.
-            if !resp.has_focus() {
+            // Typing anywhere should land in it, unless the settings panel is up.
+            if self.panel.open {
+                resp.surrender_focus();
+            } else if !resp.has_focus() {
                 resp.request_focus();
             }
             self.focus += (goal(resp.has_focus()) - self.focus) * ease;
+
+            // ---- settings: gear button and the reset-time panel ----
+            // The shader paints the glass slab one frame later, from this rect.
+            let glass = self.panel.show(ui, rect, &mut self.reset, accent, dt);
+            let h = rect.height();
+            self.panel_glass = [
+                (glass.rect.center().x - rect.center().x) / h,
+                (rect.center().y - glass.rect.center().y) / h,
+                glass.rect.width() * 0.5 / h,
+                glass.rect.height() * 0.5 / h,
+                glass.vis,
+            ];
         });
     }
-}
-
-fn calculate_burn_rate(now: DateTime<Utc>) -> f64 {
-    let week_start = get_week_start(now);
-    let week_end = get_week_end(now);
-
-    let total_duration = week_end.signed_duration_since(week_start);
-    let elapsed = now.signed_duration_since(week_start);
-
-    let percentage = (elapsed.num_milliseconds() as f64 / total_duration.num_milliseconds() as f64) * 100.0;
-    percentage.clamp(0.0, 100.0)
-}
-
-fn get_week_start(now: DateTime<Utc>) -> DateTime<Utc> {
-    let mut start = now.date_naive();
-    let time = NaiveTime::from_hms_opt(15, 30, 0).unwrap();
-
-    let weekday = start.weekday();
-    let days_since_wednesday = match weekday {
-        Weekday::Wed => 0,
-        Weekday::Thu => 1,
-        Weekday::Fri => 2,
-        Weekday::Sat => 3,
-        Weekday::Sun => 4,
-        Weekday::Mon => 5,
-        Weekday::Tue => 6,
-    };
-
-    let current_time = now.time();
-    let three_pm = NaiveTime::from_hms_opt(15, 30, 0).unwrap();
-
-    if current_time < three_pm && days_since_wednesday > 0 {
-        start = start - chrono::Duration::days(days_since_wednesday as i64);
-    } else if days_since_wednesday == 0 && current_time < three_pm {
-        start = start - chrono::Duration::days(7);
-    } else {
-        start = start - chrono::Duration::days(days_since_wednesday as i64);
-    }
-
-    let start_datetime = start.and_time(time);
-    DateTime::<Utc>::from_naive_utc_and_offset(start_datetime, Utc)
-}
-
-fn get_week_end(now: DateTime<Utc>) -> DateTime<Utc> {
-    let week_start = get_week_start(now);
-    week_start + chrono::Duration::weeks(1)
 }
 
 fn parse_percentage(input: &str) -> Option<f64> {
