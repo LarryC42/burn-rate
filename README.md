@@ -6,7 +6,9 @@ Type a percentage and the app tells you whether you are **ahead** or **behind** 
 
 ![Burn Rate Tracker — idle state](docs/screenshot-idle.png)
 
-![Burn Rate Tracker — usage entered (42.5%)](docs/screenshot-usage.png)
+![Burn Rate Tracker — ahead of schedule (85%)](docs/screenshot-ahead.png)
+
+![Burn Rate Tracker — behind schedule (30%)](docs/screenshot-behind.png)
 
 ## What it does
 
@@ -18,9 +20,9 @@ Type a percentage and the app tells you whether you are **ahead** or **behind** 
 
 ## Screenshots
 
-| Idle | Usage entered |
-|---|---|
-| ![Idle](docs/screenshot-idle.png) | ![Usage](docs/screenshot-usage.png) |
+| Idle | Ahead of schedule | Behind schedule |
+|---|---|---|
+| ![Idle](docs/screenshot-idle.png) | ![Ahead](docs/screenshot-ahead.png) | ![Behind](docs/screenshot-behind.png) |
 
 ## Building
 
